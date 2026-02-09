@@ -126,8 +126,8 @@ def register_market_data_tools(mcp: FastMCP) -> None:
             trading_symbol: Trading symbol as defined by exchange
             exchange: Stock exchange - NSE, BSE, or MCX
             segment: Market segment - CASH or FNO
-            start_time: Start time in "YYYY-MM-DD HH:mm:ss" format or epoch milliseconds
-            end_time: End time in "YYYY-MM-DD HH:mm:ss" format or epoch milliseconds
+            start_time: Start time in "YYYY-MM-DD HH:mm:ss" format
+            end_time: End time in "YYYY-MM-DD HH:mm:ss" format
             interval_in_minutes: Candle interval (1, 5, 10, 60, 240, 1440, 10080)
 
         Returns:
@@ -146,15 +146,29 @@ def register_market_data_tools(mcp: FastMCP) -> None:
             "COMMODITY": groww.SEGMENT_COMMODITY,
         }
 
-        kwargs = {
-            "trading_symbol": trading_symbol,
-            "exchange": exchange_map.get(exchange.upper(), exchange),
-            "segment": segment_map.get(segment.upper(), segment),
-            "start_time": start_time,
-            "end_time": end_time,
+        # Map interval_in_minutes to candle_interval string format
+        interval_map = {
+            1: "1minute",
+            5: "5minute",
+            10: "10minute",
+            60: "1hour",
+            240: "4hour",
+            1440: "1day",
+            10080: "1week",
         }
 
-        if interval_in_minutes is not None:
-            kwargs["interval_in_minutes"] = interval_in_minutes
+        candle_interval = interval_map.get(interval_in_minutes, "1day")
 
-        return groww.get_historical_candle_data(**kwargs)
+        # Build groww_symbol in format "NSE-RELIANCE"
+        exchange_code = exchange_map.get(exchange.upper(), exchange)
+        groww_symbol = f"{exchange_code}-{trading_symbol}"
+
+        # Use the new V2 API endpoint (get_historical_candles) instead of deprecated one
+        return groww.get_historical_candles(
+            exchange=exchange_code,
+            segment=segment_map.get(segment.upper(), segment),
+            groww_symbol=groww_symbol,
+            start_time=start_time,
+            end_time=end_time,
+            candle_interval=candle_interval,
+        )
